@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="SkyPulse — Live global weather forecast, 24-hour temperature curve, 7-day outlook, UV index, and air quality powered by Open-Meteo." />
+  <title>SkyPulse — Live Weather Forecast</title>
+
+  <!-- Inline SVG Favicon -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%2338bdf8'/%3E%3Cstop offset='100%25' stop-color='%232563eb'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Ccircle cx='26' cy='25' r='10' fill='%23fde047'/%3E%3Cpath d='M24 44h21a9 9 0 0 0 1.4-17.9A12 12 0 0 0 23 29a8 8 0 0 0 1 15Z' fill='%23ffffff'/%3E%3C/svg%3E" />
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS Play CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    if (typeof tailwind !== 'undefined') {
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['"Plus Jakarta Sans"', 'system-ui', '-apple-system', 'sans-serif'],
+              mono: ['"JetBrains Mono"', 'monospace'],
+            },
+            colors: {
+              surface: 'rgba(15, 23, 42, 0.42)',
+            },
+          },
+        },
+      };
+    }
+  </script>
+
+  <!-- Custom Styles -->
+  <link rel="stylesheet" href="./css/styles.css" />
+</head>
+<body data-theme="clear-day" class="min-h-screen font-sans text-white antialiased selection:bg-sky-400/30 selection:text-white">
+  <!-- Ambient Background Layers -->
+  <div id="weather-backdrop" aria-hidden="true" class="weather-backdrop">
+    <div class="ambient-orb orb-1"></div>
+    <div class="ambient-orb orb-2"></div>
+    <div class="ambient-grid"></div>
+  </div>
+
+  <div class="relative z-10 mx-auto flex min-h-screen max-w-7xl flex-col px-4 py-5 sm:px-6 lg:px-8">
+    <!-- Top Header & Controls -->
+    <header class="mb-5 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+      <!-- Brand -->
+      <div class="flex items-center justify-between gap-4">
+        <a href="./" class="group flex items-center gap-3 focus:outline-none">
+          <div class="flex h-11 w-11 items-center justify-center rounded-2xl bg-white/15 ring-1 ring-white/25 backdrop-blur-md transition-transform duration-300 group-hover:scale-105">
+            <svg class="h-7 w-7" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+              <circle cx="20" cy="19" r="8" fill="#FDE047" />
+              <path d="M17 34h17a7 7 0 0 0 1-13.93A9.5 9.5 0 0 0 16.5 22a6 6 0 0 0 .5 12Z" fill="#FFFFFF" />
+            </svg>
+          </div>
+          <div>
+            <span class="block text-xl font-bold tracking-tight text-white">SkyPulse</span>
+            <span class="block text-xs font-medium tracking-wide text-white/70">Live Global Forecast</span>
+          </div>
+        </a>
+
+        <!-- Mobile Refresh Button -->
+        <button
+          id="refresh-btn-mobile"
+          type="button"
+          class="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-white/10 text-white/85 ring-1 ring-white/20 backdrop-blur-md transition hover:bg-white/20 lg:hidden"
+          title="Refresh forecast"
+          aria-label="Refresh forecast"
+        >
+          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+            <polyline points="21 3 21 9 15 9" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Search + Geolocation + Unit Switches -->
+      <div class="flex flex-col gap-3 sm:flex-row sm:items-center lg:flex-1 lg:justify-end">
+        <!-- City Search Box -->
+        <form id="city-search-form" class="relative flex-1 sm:max-w-md" autocomplete="off" role="search">
+          <label for="city-search-input" class="sr-only">Search city or location</label>
+          <div class="glass-input-wrap flex items-center rounded-2xl px-3.5 py-2.5">
+            <svg class="mr-2.5 h-4 w-4 shrink-0 text-white/65" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="8" />
+              <line x1="21" y1="21" x2="16.65" y2="16.65" />
+            </svg>
+            <input
+              id="city-search-input"
+              type="text"
+              placeholder="Search city (e.g. Tokyo, London, Mumbai)..."
+              class="w-full bg-transparent text-sm font-medium text-white placeholder-white/55 focus:outline-none"
+              aria-autocomplete="list"
+              aria-controls="search-dropdown"
+              aria-expanded="false"
+            />
+            <button
+              id="clear-search-btn"
+              type="button"
+              class="hidden rounded-lg p-1 text-white/60 transition hover:bg-white/10 hover:text-white"
+              aria-label="Clear search"
+            >
+              <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="18" y1="6" x2="6" y2="18" />
+                <line x1="6" y1="6" x2="18" y2="18" />
+              </svg>
+            </button>
+            <div class="mx-2 h-5 w-px bg-white/15"></div>
+            <button
+              id="geo-btn"
+              type="button"
+              class="inline-flex items-center gap-1.5 rounded-xl bg-white/10 px-2.5 py-1 text-xs font-semibold text-white/90 transition hover:bg-white/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-300"
+              title="Use my current location"
+            >
+              <svg class="h-3.5 w-3.5 text-sky-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="3 11 22 2 13 21 11 13 3 11" />
+              </svg>
+              <span class="hidden sm:inline">Locate</span>
+            </button>
+          </div>
+
+          <!-- Autocomplete Results Dropdown -->
+          <ul
+            id="search-dropdown"
+            role="listbox"
+            class="glass-dropdown absolute left-0 right-0 top-full z-50 mt-2 hidden max-h-72 overflow-y-auto rounded-2xl p-1.5 shadow-2xl"
+          ></ul>
+        </form>
+
+        <!-- Unit Toggles -->
+        <div class="flex items-center justify-between gap-2 sm:justify-start">
+          <div class="glass-pill inline-flex rounded-xl p-1" role="group" aria-label="Temperature unit">
+            <button id="unit-c-btn" type="button" class="unit-btn active rounded-lg px-2.5 py-1 text-xs font-bold transition">°C</button>
+            <button id="unit-f-btn" type="button" class="unit-btn rounded-lg px-2.5 py-1 text-xs font-bold transition">°F</button>
+          </div>
+
+          <div class="glass-pill inline-flex rounded-xl p-1" role="group" aria-label="Wind speed unit">
+            <button id="wind-kmh-btn" type="button" class="unit-btn active rounded-lg px-2.5 py-1 text-xs font-bold transition">km/h</button>
+            <button id="wind-mph-btn" type="button" class="unit-btn rounded-lg px-2.5 py-1 text-xs font-bold transition">mph</button>
+          </div>
+
+          <button
+            id="refresh-btn"
+            type="button"
+            class="hidden h-9 w-9 items-center justify-center rounded-xl bg-white/10 text-white/85 ring-1 ring-white/20 backdrop-blur-md transition hover:bg-white/20 lg:inline-flex"
+            title="Refresh forecast"
+            aria-label="Refresh forecast"
+          >
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+              <polyline points="21 3 21 9 15 9" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Saved / Quick-Pick Cities Strip -->
+    <section aria-label="Saved locations" class="mb-5 flex flex-wrap items-center gap-2">
+      <button
+        id="pin-city-btn"
+        type="button"
+        class="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5 text-xs font-semibold text-white ring-1 ring-white/25 backdrop-blur-md transition hover:bg-white/25"
+      >
+        <svg class="h-3.5 w-3.5 text-amber-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+        </svg>
+        <span id="pin-city-label">Save City</span>
+      </button>
+      <div id="saved-cities-list" class="flex flex-wrap items-center gap-2"></div>
+    </section>
+
+    <!-- Status / Error / Notice Banner -->
+    <div id="status-banner" class="glass-card mb-5 hidden flex-col items-start justify-between gap-3 rounded-2xl border-amber-300/35 bg-amber-500/15 px-4 py-3 sm:flex-row sm:items-center" role="alert">
+      <div class="flex items-center gap-2.5 text-sm font-medium text-amber-50">
+        <svg class="h-5 w-5 shrink-0 text-amber-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="10" />
+          <line x1="12" y1="8" x2="12" y2="12" />
+          <line x1="12" y1="16" x2="12.01" y2="16" />
+        </svg>
+        <span id="status-message"></span>
+      </div>
+      <div id="status-actions" class="flex shrink-0 items-center gap-2"></div>
+    </div>
+
+    <!-- Loading Skeleton -->
+    <div id="loading-skeleton" class="grid gap-6 lg:grid-cols-12" aria-hidden="true">
+      <div class="space-y-6 lg:col-span-7">
+        <div class="skeleton-box h-72 rounded-3xl"></div>
+        <div class="skeleton-box h-64 rounded-3xl"></div>
+      </div>
+      <div class="space-y-6 lg:col-span-5">
+        <div class="skeleton-box h-80 rounded-3xl"></div>
+        <div class="grid grid-cols-2 gap-4">
+          <div class="skeleton-box h-36 rounded-3xl"></div>
+          <div class="skeleton-box h-36 rounded-3xl"></div>
+          <div class="skeleton-box h-36 rounded-3xl"></div>
+          <div class="skeleton-box h-36 rounded-3xl"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main Dashboard -->
+    <main id="dashboard-content" class="hidden flex-1 grid-cols-1 gap-6 lg:grid-cols-12">
+      <!-- Left Column: Hero Current Weather + 24h Hourly Forecast -->
+      <div class="space-y-6 lg:col-span-7">
+        <!-- Hero Card -->
+        <section id="current-weather-card" class="glass-card relative overflow-hidden rounded-3xl p-6 sm:p-8">
+          <div class="flex flex-col justify-between gap-6 sm:flex-row sm:items-start">
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <h1 id="current-city" class="text-3xl font-extrabold tracking-tight sm:text-4xl">--</h1>
+                <span id="demo-badge" class="hidden rounded-full bg-amber-400/20 px-2.5 py-0.5 text-xs font-semibold text-amber-200 ring-1 ring-amber-300/35">Demo Preview</span>
+              </div>
+              <p id="current-region" class="mt-1 text-sm font-medium text-white/75">--</p>
+              <p id="current-datetime" class="mt-1 font-mono text-xs text-white/65">--</p>
+            </div>
+
+            <!-- Animated Hero Weather Icon -->
+            <div id="current-icon" class="hero-icon-float flex h-24 w-24 shrink-0 items-center justify-center sm:h-28 sm:w-28" aria-hidden="true"></div>
+          </div>
+
+          <div class="mt-6 flex flex-col justify-between gap-6 border-t border-white/15 pt-6 sm:flex-row sm:items-end">
+            <div>
+              <div class="flex items-start gap-1">
+                <span id="current-temp" class="font-mono text-6xl font-bold leading-none tracking-tighter sm:text-7xl">--</span>
+                <span id="current-unit-label" class="mt-1 text-2xl font-bold text-white/80">°C</span>
+              </div>
+              <p id="current-condition" class="mt-2 text-lg font-semibold text-white/95">--</p>
+              <div class="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-white/75">
+                <span id="feels-like">Feels like --</span>
+                <span id="today-high-low">H: -- · L: --</span>
+              </div>
+            </div>
+
+            <!-- Quick Hero Pills -->
+            <div class="grid grid-cols-3 gap-2.5 sm:gap-3">
+              <div class="rounded-2xl bg-white/10 px-3.5 py-2.5 ring-1 ring-white/15">
+                <span class="block text-[11px] font-semibold uppercase tracking-wider text-white/60">Rain</span>
+                <span id="hero-precip" class="mt-0.5 block font-mono text-sm font-semibold">--</span>
+              </div>
+              <div class="rounded-2xl bg-white/10 px-3.5 py-2.5 ring-1 ring-white/15">
+                <span class="block text-[11px] font-semibold uppercase tracking-wider text-white/60">Wind</span>
+                <span id="hero-wind" class="mt-0.5 block font-mono text-sm font-semibold">--</span>
+              </div>
+              <div class="rounded-2xl bg-white/10 px-3.5 py-2.5 ring-1 ring-white/15">
+                <span class="block text-[11px] font-semibold uppercase tracking-wider text-white/60">Humidity</span>
+                <span id="hero-humidity" class="mt-0.5 block font-mono text-sm font-semibold">--</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 24-Hour Hourly Forecast + Temperature Curve -->
+        <section class="glass-card rounded-3xl p-5 sm:p-6" aria-labelledby="hourly-heading">
+          <div class="mb-4 flex items-center justify-between gap-2">
+            <div>
+              <h2 id="hourly-heading" class="text-base font-bold tracking-tight text-white">24-Hour Outlook</h2>
+              <p class="text-xs text-white/65">Hourly temperature trend and rain probability</p>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button
+                id="hourly-scroll-left"
+                type="button"
+                class="flex h-8 w-8 items-center justify-center rounded-xl bg-white/10 text-white/80 ring-1 ring-white/15 transition hover:bg-white/20"
+                aria-label="Scroll hourly forecast left"
+              >
+                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6" /></svg>
+              </button>
+              <button
+                id="hourly-scroll-right"
+                type="button"
+                class="flex h-8 w-8 items-center justify-center rounded-xl bg-white/10 text-white/80 ring-1 ring-white/15 transition hover:bg-white/20"
+                aria-label="Scroll hourly forecast right"
+              >
+                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6" /></svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- Dynamic SVG Temperature Trend Curve -->
+          <div class="mb-4 overflow-hidden rounded-2xl bg-black/15 p-3 ring-1 ring-white/10">
+            <svg id="hourly-chart-svg" class="h-28 w-full" viewBox="0 0 600 110" preserveAspectRatio="none" role="img" aria-label="24-hour temperature curve"></svg>
+          </div>
+
+          <!-- Scrollable Hourly Strip -->
+          <div id="hourly-list" class="hourly-scroll flex gap-2.5 overflow-x-auto pb-2"></div>
+        </section>
+
+        <!-- Atmospheric Metrics Bento Grid -->
+        <section aria-labelledby="metrics-heading">
+          <h2 id="metrics-heading" class="mb-3 px-1 text-sm font-bold uppercase tracking-wider text-white/75">Atmospheric Conditions</h2>
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <!-- UV Index -->
+            <div class="glass-card rounded-3xl p-5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold uppercase tracking-wider text-white/65">UV Index</span>
+                <span id="metric-uv-badge" class="rounded-full bg-white/15 px-2.5 py-0.5 text-xs font-bold">--</span>
+              </div>
+              <div class="mt-3 flex items-baseline gap-2">
+                <span id="metric-uv-value" class="font-mono text-3xl font-bold">--</span>
+                <span class="text-xs text-white/65">peak today</span>
+              </div>
+              <div class="mt-3 h-2 w-full overflow-hidden rounded-full bg-white/15">
+                <div id="metric-uv-bar" class="h-full rounded-full bg-gradient-to-r from-emerald-400 via-amber-400 to-rose-500 transition-all duration-500" style="width: 0%"></div>
+              </div>
+              <p id="metric-uv-advice" class="mt-2.5 text-xs text-white/75">--</p>
+            </div>
+
+            <!-- Air Quality -->
+            <div class="glass-card rounded-3xl p-5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold uppercase tracking-wider text-white/65">Air Quality (US AQI)</span>
+                <span id="metric-aqi-badge" class="rounded-full bg-white/15 px-2.5 py-0.5 text-xs font-bold">--</span>
+              </div>
+              <div class="mt-3 flex items-baseline gap-2">
+                <span id="metric-aqi-value" class="font-mono text-3xl font-bold">--</span>
+                <span id="metric-aqi-details" class="text-xs text-white/65">PM2.5 --</span>
+              </div>
+              <p id="metric-aqi-advice" class="mt-4 text-xs text-white/75">--</p>
+            </div>
+
+            <!-- Wind & Compass -->
+            <div class="glass-card rounded-3xl p-5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold uppercase tracking-wider text-white/65">Wind &amp; Gusts</span>
+                <span id="metric-wind-dir" class="rounded-full bg-white/15 px-2.5 py-0.5 font-mono text-xs font-bold">--</span>
+              </div>
+              <div class="mt-3 flex items-center justify-between gap-4">
+                <div>
+                  <div id="metric-wind-speed" class="font-mono text-2xl font-bold">--</div>
+                  <p id="metric-wind-gusts" class="mt-1 text-xs text-white/70">Gusts: --</p>
+                </div>
+                <div class="relative flex h-14 w-14 shrink-0 items-center justify-center rounded-full border border-white/25 bg-white/5">
+                  <span class="absolute top-1 text-[9px] font-bold text-white/55">N</span>
+                  <svg id="wind-compass-arrow" class="h-7 w-7 text-sky-300 transition-transform duration-500" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M12 2L16.5 19L12 15.5L7.5 19L12 2Z" />
+                  </svg>
+                </div>
+              </div>
+            </div>
+
+            <!-- Humidity & Dew Point -->
+            <div class="glass-card rounded-3xl p-5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold uppercase tracking-wider text-white/65">Humidity &amp; Dew Point</span>
+                <span id="metric-humidity-badge" class="rounded-full bg-white/15 px-2.5 py-0.5 text-xs font-bold">--</span>
+              </div>
+              <div class="mt-3 flex items-baseline justify-between">
+                <span id="metric-humidity-value" class="font-mono text-3xl font-bold">--</span>
+                <span id="metric-dewpoint" class="text-xs font-medium text-white/75">Dew point: --</span>
+              </div>
+              <div class="mt-3 h-2 w-full overflow-hidden rounded-full bg-white/15">
+                <div id="metric-humidity-bar" class="h-full rounded-full bg-gradient-to-r from-sky-300 to-indigo-400 transition-all duration-500" style="width: 0%"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Right Column: 7-Day Forecast + Sunrise/Sunset + Visibility/Pressure -->
+      <div class="space-y-6 lg:col-span-5">
+        <!-- 7-Day Forecast -->
+        <section class="glass-card rounded-3xl p-5 sm:p-6" aria-labelledby="daily-heading">
+          <div class="mb-4 flex items-center justify-between">
+            <div>
+              <h2 id="daily-heading" class="text-base font-bold tracking-tight text-white">7-Day Forecast</h2>
+              <p class="text-xs text-white/65">Daily highs, lows, and expected conditions</p>
+            </div>
+            <span class="rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-white/75 ring-1 ring-white/15">Week Ahead</span>
+          </div>
+          <div id="daily-list" class="divide-y divide-white/10"></div>
+        </section>
+
+        <!-- Sunrise & Sunset Solar Arc -->
+        <section class="glass-card rounded-3xl p-5 sm:p-6" aria-labelledby="sun-heading">
+          <div class="mb-2 flex items-center justify-between">
+            <h2 id="sun-heading" class="text-xs font-semibold uppercase tracking-wider text-white/65">Sunrise &amp; Sunset</h2>
+            <span id="metric-daylight" class="font-mono text-xs font-semibold text-amber-200">-- daylight</span>
+          </div>
+          <div class="my-2">
+            <svg id="sun-arc-svg" class="h-28 w-full" viewBox="0 0 320 115" role="img" aria-label="Solar progress between sunrise and sunset"></svg>
+          </div>
+          <div class="flex items-center justify-between border-t border-white/10 pt-3 text-xs">
+            <div>
+              <span class="block text-white/60">Sunrise</span>
+              <span id="metric-sunrise" class="font-mono text-sm font-bold text-amber-200">--</span>
+            </div>
+            <div class="text-right">
+              <span class="block text-white/60">Sunset</span>
+              <span id="metric-sunset" class="font-mono text-sm font-bold text-orange-300">--</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Visibility & Pressure -->
+        <section class="grid grid-cols-2 gap-4">
+          <div class="glass-card rounded-3xl p-5">
+            <span class="text-xs font-semibold uppercase tracking-wider text-white/65">Visibility</span>
+            <div id="metric-visibility" class="mt-2 font-mono text-2xl font-bold">--</div>
+            <p class="mt-1 text-xs text-white/65">Surface clarity</p>
+          </div>
+          <div class="glass-card rounded-3xl p-5">
+            <span class="text-xs font-semibold uppercase tracking-wider text-white/65">Pressure</span>
+            <div id="metric-pressure" class="mt-2 font-mono text-2xl font-bold">--</div>
+            <p class="mt-1 text-xs text-white/65">Atmospheric hPa</p>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="mt-8 flex flex-col items-center justify-between gap-2 border-t border-white/15 pt-4 text-xs text-white/60 sm:flex-row">
+      <p>
+        Weather &amp; air quality data by
+        <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer" class="font-semibold text-white/85 underline decoration-white/30 underline-offset-4 transition hover:text-white">Open-Meteo</a>
+        · Built with HTML, CSS, JavaScript &amp; Tailwind CSS
+      </p>
+      <p id="last-updated" class="font-mono text-[11px] text-white/60">Waiting for forecast...</p>
+    </footer>
+  </div>
+
+  <!-- Scripts -->
+  <script src="./js/weather-codes.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>
